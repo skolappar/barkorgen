@@ -187,7 +187,9 @@ function layout() {
   L.friY = L.againY;
 
   const bubW = Math.min(W * 0.74, 720);
-  L.bubble = { x: Math.max(84, W * 0.5 - bubW / 2), y: H * 0.028, w: bubW, h: clamp(H * 0.075, 50, 82) };
+  const bubX = Math.max(84, W * 0.5 - bubW / 2);
+  // the bubble stops before the sound button in the top-right corner
+  L.bubble = { x: bubX, y: H * 0.028, w: Math.min(bubW, L.repX - L.repR - 8 - bubX), h: clamp(H * 0.075, 50, 82) };
 }
 
 /* ---------------- bären ---------------- */
@@ -274,6 +276,22 @@ function drawBär(typ, x, y, r, t, glöd) {
     // blad under
     el(x - r * 0.72, y + r * 0.60, r * 0.34, r * 0.16, COL.leafD, -0.5);
     el(x + r * 0.62, y + r * 0.66, r * 0.34, r * 0.16, COL.leaf, 0.5);
+  } else if (typ === 'lingon') {
+    // lingon: en klase med tre små blanka röda bär och två små blad (inte ett äpple)
+    el(x - r * 0.50, y - r * 0.78, r * 0.34, r * 0.15, COL.leafD, -0.5);
+    el(x + r * 0.50, y - r * 0.80, r * 0.34, r * 0.15, COL.leaf, 0.5);
+    const små = [[-0.44, 0.22], [0.44, 0.22], [0, -0.30]];
+    for (const s of små) {
+      const bx = x + s[0] * r, by = y + s[1] * r, br = r * 0.54;
+      const g = ctx.createRadialGradient(bx - br * 0.35, by - br * 0.40, br * 0.15, bx, by, br);
+      g.addColorStop(0, T.l); g.addColorStop(0.55, T.f); g.addColorStop(1, T.d);
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = Math.max(1.2, r * 0.07); ctx.strokeStyle = T.d; ctx.stroke();
+      ctx.globalAlpha = 0.75;
+      el(bx - br * 0.32, by - br * 0.38, br * 0.26, br * 0.17, '#ffffff', -0.6);
+      ctx.globalAlpha = 1;
+      ci(bx + br * 0.05, by + br * 0.62, Math.max(1, br * 0.10), T.d);
+    }
   } else {
     // rund bärkropp
     const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.40, r * 0.15, x, y, r);
@@ -386,7 +404,7 @@ function korgFram(b, glöd, skaka) {
 }
 
 function drawEtikett(b, n) {
-  const w = b.w * 0.86, h = Math.max(34, b.h * 0.19);
+  const w = b.w * (W < 600 ? 1.04 : 0.86), h = Math.max(34, b.h * 0.19);
   const x = b.x - w / 2, y = b.ytop + b.h + Math.max(10, H * 0.012);
   ctx.globalAlpha = 0.95;
   rr(x, y, w, h, h * 0.32);
@@ -394,8 +412,19 @@ function drawEtikett(b, n) {
   ctx.strokeStyle = 'rgba(63,75,88,.13)'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.globalAlpha = 1;
   const r = Math.min(h * 0.30, b.w * 0.055);
-  drawBär(b.typ, x + h * 0.52, y + h * 0.5, r, 0, false);
-  fitText(ETIKETT[b.typ], x + h * 0.86, y + h * 0.5, h * 0.44, w - h * 1.1, COL.ink, 'left');
+  // the word must fit beside the count; on a narrow screen the small berry gives way
+  const nW = n > 0 ? h * 0.72 : 0;
+  ctx.font = 'bold 12px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+  const medBär = ctx.measureText(ETIKETT[b.typ]).width <= w - h * 1.1 - nW;
+  if (medBär) {
+    drawBär(b.typ, x + h * 0.52, y + h * 0.5, r, 0, false);
+    fitText(ETIKETT[b.typ], x + h * 0.98, y + h * 0.5, h * 0.44, w - h * 1.1 - nW, COL.ink, 'left');
+  } else {
+    let s = h * 0.44;
+    const maxW = w - h * 0.3 - nW;
+    do { ctx.font = 'bold ' + Math.round(s) + 'px "Trebuchet MS", "Segoe UI", system-ui, sans-serif'; } while (ctx.measureText(ETIKETT[b.typ]).width > maxW && --s > 8);
+    text(ETIKETT[b.typ], x + h * 0.15 + maxW / 2, y + h * 0.5, s, COL.ink, 'center');
+  }
   if (n > 0) {
     ctx.globalAlpha = 0.9;
     ci(x + w - h * 0.34, y + h * 0.5, h * 0.30, TYP[b.typ].l);
@@ -592,8 +621,8 @@ function drawIntro() {
 function drawKlar() {
   ctx.fillStyle = 'rgba(255,253,247,.72)';
   ctx.fillRect(0, 0, W, H);
-  fitText('Bärkorgen är full!', W * 0.5, H * 0.15, clamp(W * 0.058, 26, 50), COL.ink, 'center');
-  fitText('Mums, vad gott!', W * 0.5, H * 0.15 + clamp(W * 0.050, 22, 40), clamp(W * 0.030, 15, 24), COL.dim, 'center', 'normal');
+  fitText('Bärkorgen är full!', W * 0.5, H * 0.15, clamp(W * 0.058, 26, 50), W * 0.9, COL.ink, 'center');
+  fitText('Mums, vad gott!', W * 0.5, H * 0.15 + clamp(W * 0.050, 22, 40), clamp(W * 0.030, 15, 24), W * 0.9, COL.dim, 'center', 'normal');
   for (let i = 0; i < 3; i++) {
     const p = clamp((G.klarT - 0.2 - i * 0.25) / 0.4, 0, 1);
     const r = clamp(W * 0.032, 16, 34) * (0.6 + 0.4 * p) * (1 + 0.06 * Math.sin(G.t * 5 + i));
